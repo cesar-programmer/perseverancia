@@ -5,10 +5,15 @@ import { crearCielo, crearLunas } from './cielo.js';
 import { crearRocas } from './rocas.js';
 import { crearPolvo } from './polvo.js';
 import { crearRover, buscarCamaras } from './rover.js';
-import { actualizarConduccion } from './conduccion.js';
+import { actualizarConduccion, soltarTeclas } from './conduccion.js';
 import { separarRuedas, animarRuedas } from './ruedas.js';
 import { crearPolvoRuedas } from './polvoRuedas.js';
 import { crearHuellas } from './huellas.js';
+import { iniciarMision } from './mision/mision.js';
+import { cargarFotos } from './fotos/fotos.js';
+import { crearPuntos } from './fotos/puntos.js';
+import { crearVisor } from './fotos/visor.js';
+import { crearPanel } from './mision/panel.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -31,6 +36,12 @@ const scene = new THREE.Scene();
 scene.background = COLOR_HORIZONTE.clone();
 // Niebla del color del horizonte: da profundidad y esconde el borde del terreno
 scene.fog = new THREE.FogExp2(COLOR_HORIZONTE, 0.0065);
+
+// --- Control de misión: telemetría real de Percy (patrón de Open MCT) ---
+const panelMision = crearPanel(iniciarMision()); // T lo oculta o lo muestra
+window.__panelMision = panelMision.panel; // npm run check prueba la tecla T
+// --- Fotos reales de las 4 cámaras: clic en un punto del rover → obturador, flash y foto ---
+const visor = crearVisor(cargarFotos(), soltarTeclas);
 
 // --- Cámara detrás del rover, mirando hacia el sol ---
 const SUELO_CENTRO = altura(0, 0);
@@ -111,6 +122,7 @@ pmrem.dispose();
 
 // --- Rover (modelo oficial de la NASA). Carga en segundo plano: el paisaje se ve antes ---
 let rover = null; // se asigna cuando termina de cargar
+let puntosCam = null; // puntos que brillan sobre las cámaras del rover
 crearRover(mapaEntorno).then((r) => {
   rover = r;
   rover.userData.rumbo = Math.PI;
@@ -125,6 +137,8 @@ crearRover(mapaEntorno).then((r) => {
   const camaras = buscarCamaras(rover);
   rover.userData.camaras = camaras;
   console.log(`Cámaras del rover (${camaras.length}):\n` + camaras.map((o) => ' - ' + o.name).join('\n'));
+  puntosCam = crearPuntos(rover); // Mastcam-Z, Navcam, Hazcam y WATSON
+  for (const p of puntosCam.puntos) p.boton.addEventListener('click', () => visor.abrir(p.camara.clave));
   posAnterior.copy(rover.position); // punto de partida para que la cámara lo siga
   window.__rover = rover; // para que npm run check compruebe que se mueve
   window.__camara = camera; // y que la cámara lo sigue
@@ -190,6 +204,7 @@ renderer.setAnimationLoop(() => {
   const suelo = altura(camera.position.x, camera.position.z) + 1;
   if (camera.position.y < suelo) camera.position.y = suelo;
   moverSol();
+  puntosCam?.actualizar(camera); // después de mover la cámara, para que no se queden atrás
   cielo.position.copy(camera.position);
   lunas.position.copy(camera.position);
   polvo.actualizar(dt, ahora / 1000, camera.position);

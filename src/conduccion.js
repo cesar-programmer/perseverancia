@@ -13,6 +13,9 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => teclas.delete(e.code));
 addEventListener('blur', () => teclas.clear()); // al cambiar de ventana, soltar todo
 
+// Al abrir el visor de fotos: soltar todo, para que el rover no siga avanzando solo
+export const soltarTeclas = () => teclas.clear();
+
 const pulsada = (...codigos) => codigos.some((c) => teclas.has(c));
 
 // --- Parámetros (mucho más rápido que el real, ~4 cm/s, para que sea jugable) ---
